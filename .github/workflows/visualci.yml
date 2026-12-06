@@ -1,0 +1,34 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [branch-4.0]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline-images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      # BokehJS's own baseline runner, in the canonical baseline container.
+      # --screenshot=save writes every test's image, not only the ones that
+      # differ from the committed baselines, so VisualCI sees all of them.
+      - name: Render every visual integration test
+        run: node ./bokehjs/test/run-baseline-tests.mjs run --screenshot=save || true
+
+      - name: Collect images
+        run: |
+          mkdir -p visualci-out
+          cp bokehjs/test/baselines/linux/*.png visualci-out/
+          ls visualci-out | wc -l
+
+      - uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
